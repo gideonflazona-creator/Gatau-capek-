@@ -25,7 +25,6 @@ jobs:
             unzip -o "$ZIPFILE" -d extracted_tmp
           fi
 
-          # Cari folder yang punya settings.gradle, baik di root maupun di dalam hasil extract
           GRADLE_ROOT=$(find . -maxdepth 4 -iname "settings.gradle" -not -path "*/node_modules/*" | head -n 1 | xargs -r dirname)
 
           if [ -z "$GRADLE_ROOT" ]; then
@@ -71,15 +70,14 @@ jobs:
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Grant execute to gradlew
-        run: chmod +x ./gradlew || true
-
-      - name: Generate Gradle Wrapper if missing
+      - name: Force correct Gradle Wrapper version (8.5, cocok sama AGP 8.2.0)
         run: |
-          if [ ! -f ./gradlew ]; then
-            gradle wrapper --gradle-version 8.5
-            chmod +x ./gradlew
-          fi
+          rm -f gradlew gradlew.bat
+          rm -rf gradle
+          curl -sL -o /tmp/gradle-8.5-bin.zip https://services.gradle.org/distributions/gradle-8.5-bin.zip
+          unzip -q /tmp/gradle-8.5-bin.zip -d /tmp
+          /tmp/gradle-8.5/bin/gradle wrapper --gradle-version 8.5
+          chmod +x ./gradlew
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
