@@ -11,19 +11,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract project zip if present
+      - name: Auto-extract project (find settings.gradle anywhere)
         run: |
-          ZIPFILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          set -e
+          echo "== Isi root sebelum extract =="
+          ls -la
+
+          ZIPFILE=$(find . -maxdepth 2 -iname "*.zip" | head -n 1)
           if [ -n "$ZIPFILE" ]; then
-            echo "Extracting $ZIPFILE"
-            unzip -o "$ZIPFILE" -d extracted_tmp
-            SRC_DIR=$(find extracted_tmp -maxdepth 1 -mindepth 1 -type d | head -n 1)
-            if [ -z "$SRC_DIR" ]; then
-              SRC_DIR="extracted_tmp"
-            fi
-            cp -rn "$SRC_DIR"/. .
+            echo "Ketemu zip: $ZIPFILE"
             rm -rf extracted_tmp
+            mkdir extracted_tmp
+            unzip -o "$ZIPFILE" -d extracted_tmp
           fi
+
+          # Cari folder yang punya settings.gradle, baik di root maupun di dalam hasil extract
+          GRADLE_ROOT=$(find . -maxdepth 4 -iname "settings.gradle" -not -path "*/node_modules/*" | head -n 1 | xargs -r dirname)
+
+          if [ -z "$GRADLE_ROOT" ]; then
+            echo "settings.gradle belum ketemu, cek isi extracted_tmp:"
+            find extracted_tmp -maxdepth 4 2>/dev/null
+            exit 1
+          fi
+
+          echo "Root project ketemu di: $GRADLE_ROOT"
+
+          if [ "$GRADLE_ROOT" != "." ]; then
+            echo "Pindahin isi $GRADLE_ROOT ke root repo"
+            cp -rn "$GRADLE_ROOT"/. .
+          fi
+
+          rm -rf extracted_tmp
+          echo "== Isi root setelah extract =="
           ls -la
 
       - name: Set up JDK 17
